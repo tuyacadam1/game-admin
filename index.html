@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Jumbled Letters — Admin Panel</title>
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: #0f172a; color: #f8fafc; min-height: 100vh; }
+    .hidden { display: none !important; }
+    .wrap { max-width: 1000px; margin: 0 auto; padding: 20px; }
+    .card { background: #1e293b; border-radius: 14px; padding: 20px; margin-bottom: 16px; border: 1px solid #334155; }
+    h1, h2, h3 { margin-top: 0; }
+    input, select, textarea, button {
+      padding: 10px 12px; border-radius: 8px; border: 1px solid #475569;
+      background: #0f172a; color: #f8fafc; font-size: 14px;
+    }
+    textarea { width: 100%; min-height: 110px; font-family: monospace; }
+    button { background: #3b82f6; border: none; font-weight: 600; cursor: pointer; }
+    button:hover { background: #2563eb; }
+    button.secondary { background: #334155; }
+    button.secondary:hover { background: #475569; }
+    button.danger { background: #dc2626; }
+    button.danger:hover { background: #b91c1c; }
+    .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+    .between { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; }
+    .tabs button { background: #334155; }
+    .tabs button.active { background: #3b82f6; }
+    .msg { margin-top: 8px; font-weight: 600; min-height: 20px; font-size: 14px; }
+    .ok { color: #4ade80; }
+    .err { color: #f87171; }
+    table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 14px; }
+    th, td { text-align: left; padding: 10px; border-bottom: 1px solid #334155; }
+    th { color: #94a3b8; font-weight: 600; }
+    .sprite-thumb { width: 44px; height: 44px; object-fit: contain; background: #0f172a; border-radius: 6px; padding: 2px; border: 1px solid #334155; }
+    label { font-size: 13px; color: #cbd5e1; display: block; margin-bottom: 4px; }
+    .field { flex: 1; min-width: 160px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <!-- ADMIN LOGIN -->
+    <div id="login-view" class="card" style="max-width:420px;margin:70px auto;">
+      <h2>Admin Login</h2>
+      <p style="color:#94a3b8;font-size:14px;">Enter the <strong>ADMIN_KEY</strong> you set in Cloudflare Workers.</p>
+      <div style="display:flex;flex-direction:column;gap:10px;">
+        <input id="admin-key-input" type="password" placeholder="ADMIN_KEY" onkeydown="if(event.key==='Enter')unlockAdmin()" />
+        <button onclick="unlockAdmin()">Unlock Admin Panel</button>
+      </div>
+      <div id="login-msg" class="msg err"></div>
+    </div>
+
+    <!-- DASHBOARD -->
+    <div id="app-view" class="hidden">
+      <div class="card between">
+        <h2 style="margin:0;">Jumbled Letters — Admin</h2>
+        <div class="row tabs">
+          <button id="tab-questions" class="active" onclick="showTab('questions')">Questions</button>
+          <button id="tab-characters" onclick="showTab('characters')">Worlds & Characters</button>
+          <button id="tab-accounts" onclick="showTab('accounts')">Accounts</button>
+          <button class="secondary" onclick="logout()">Lock</button>
+        </div>
+      </div>
+
+      <!-- QUESTIONS TAB -->
+      <div id="questions-view" class="card">
+        <h3>Add Questions (Copy-Paste or Upload .txt / .csv)</h3>
+        <p style="color:#94a3b8;font-size:13px;margin-top:-6px;">
+          One per line using <code>Question | Answer</code> (also supports tab or comma separated). Example:<br />
+          <code>Largest planet in our solar system | Jupiter</code>
+        </p>
+        <textarea id="q-bulk" placeholder="Question 1 | Answer 1&#10;Question 2 | Answer 2"></textarea>
+        <div class="row" style="margin-top:10px;">
+          <button onclick="saveQuestions()">Save Questions</button>
+          <input type="file" id="q-file" accept=".txt,.csv" onchange="loadQuestionFile(event)" />
+        </div>
+        <div id="q-msg" class="msg"></div>
+
+        <h3 style="margin-top:24px;">Saved Questions (<span id="q-count">0</span>)</h3>
+        <table>
+          <thead><tr><th>Question / Clue</th><th>Answer</th><th style="width:90px;">Action</th></tr></thead>
+          <tbody id="q-table"></tbody>
+        </table>
+      </div>
+
+      <!-- WORLDS & CHARACTERS TAB -->
+      <div id="characters-view" class="hidden">
+        <div class="card">
+          <h3>Create World</h3>
+          <div class="row">
+            <div class="field">
+              <label>World Name</label>
+              <input id="w-name" type="text" placeholder="e.g. Forest" style="width:100%;" />
+            </div>
+            <div class="field">
+              <label>Background Sprite Path (optional)</label>
+              <input id="w-bg" type="text" placeholder="sprites/bg/forest.png" style="width:100%;" />
+            </div>
+            <button style="align-self:flex-end;" onclick="addWorld()">Add World</button>
+          </div>
+          <div id="w-msg" class="msg"></div>
+        </div>
+
+        <div class="card">
+          <h3>Add Character</h3>
+          <div class="row" style="margin-bottom:10px;">
+            <div class="field">
+              <label>Character Name</label>
+              <input id="c-name" type="text" placeholder="e.g. Ember Fox" style="width:100%;" />
+            </div>
+            <div class="field">
+              <label>World</label>
+              <select id="c-world" style="width:100%;"></select>
+            </div>
+          </div>
+          <div class="row" style="margin-bottom:10px;">
+            <div class="field">
+              <label>Idle Sprite Path (.png in game-student)</label>
+              <input id="c-sprite" type="text" placeholder="sprites/world1/ember-fox-idle.png" style="width:100%;" oninput="previewSprite()" />
+            </div>
+            <img id="c-preview" class="sprite-thumb" style="width:56px;height:56px;margin-top:16px;" alt="preview" />
+          </div>
+          <div class="row" style="margin-bottom:12px;">
+            <div class="field">
+              <label>With Evolution?</label>
+              <select id="c-has-evo" style="width:100%;" onchange="toggleEvoFields()">
+                <option value="0">No</option>
+                <option value="1">Yes</option>
+              </select>
+            </div>
+            <div class="field evo-field hidden">
+              <label>How Many Evolution Stages?</label>
+              <input id="c-stages" type="number" min="1" value="2" style="width:100%;" />
+            </div>
+            <div class="field evo-field hidden">
+              <label>Evo Points Cost (per stage)</label>
+              <input id="c-cost" type="number" min="1" value="5" style="width:100%;" />
+            </div>
+          </div>
+          <button onclick="addCharacter()">Add Character</button>
+          <div id="c-msg" class="msg"></div>
+
+          <h3 style="margin-top:24px;">Saved Characters (<span id="c-count">0</span>)</h3>
+          <table>
+            <thead><tr><th>Sprite</th><th>Name</th><th>World</th><th>Evolution</th><th style="width:90px;">Action</th></tr></thead>
+            <tbody id="c-table"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- ACCOUNTS TAB -->
+      <div id="accounts-view" class="card hidden">
+        <div class="between">
+          <h3>Student Accounts (<span id="a-count">0</span>)</h3>
+          <button class="secondary" onclick="loadOverview()">Refresh</button>
+        </div>
+        <div id="a-msg" class="msg"></div>
+        <table>
+          <thead><tr><th>Username</th><th>Evo Points</th><th>Created</th><th style="width:140px;">Reset PIN</th></tr></thead>
+          <tbody id="a-table"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const API = "https://jumbled-game-api.2107209.workers.dev";
+    const STUDENT_URL = "https://tuyacadam1.github.io/game-student/";
+    let adminKey = "";
+    let state = { questions: [], worlds: [], characters: [], accounts: [] };
+
+    async function apiFetch(path, options = {}) {
+      const res = await fetch(API + path, {
+        ...options,
+        headers: {
+          "Content-Type": "application/json",
+          "X-Admin-Key": adminKey,
+          ...(options.headers || {}),
+        },
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Request failed");
+      return data;
+    }
+
+    async function unlockAdmin() {
+      const key = document.getElementById("admin-key-input").value.trim();
+      const msg = document.getElementById("login-msg");
+      msg.textContent = "";
+      if (!key) return (msg.textContent = "Please enter your ADMIN_KEY.");
+      adminKey = key;
+      try {
+        await loadOverview();
+        sessionStorage.setItem("admin_key", adminKey);
+        document.getElementById("login-view").classList.add("hidden");
+        document.getElementById("app-view").classList.remove("hidden");
+      } catch (e) {
+        adminKey = "";
+        msg.textContent = "Invalid ADMIN_KEY (" + e.message + ")";
+      }
+    }
+
+    function logout() {
+      sessionStorage.removeItem("admin_key");
+      adminKey = "";
+      document.getElementById("app-view").classList.add("hidden");
+      document.getElementById("login-view").classList.remove("hidden");
+    }
+
+    function showTab(tab) {
+      ["questions", "characters", "accounts"].forEach(t => {
+        document.getElementById(t + "-view").classList.toggle("hidden", t !== tab);
+        document.getElementById("tab-" + t).classList.toggle("active", t === tab);
+      });
+    }
+
+    function toggleEvoFields() {
+      const show = document.getElementById("c-has-evo").value === "1";
+      document.querySelectorAll(".evo-field").forEach(el => el.classList.toggle("hidden", !show));
+    }
+
+    function previewSprite() {
+      const path = document.getElementById("c-sprite").value.trim();
+      const img = document.getElementById("c-preview");
+      img.src = path ? (path.startsWith("http") ? path : STUDENT_URL + path) : "";
+    }
+
+    async function loadOverview() {
+      state = await apiFetch("/api/admin/overview");
+      renderAll();
+    }
+
+    function renderAll() {
+      // Questions
+      document.getElementById("q-count").textContent = state.questions.length;
+      document.getElementById("q-table").innerHTML = state.questions.map(q => `
+        <tr>
+          <td>${escapeHtml(q.prompt)}</td>
+          <td><strong>${escapeHtml(q.answer)}</strong></td>
+          <td><button class="danger" onclick="deleteQuestion(${q.id})">Delete</button></td>
+        </tr>
+      `).join("") || `<tr><td colspan="3" style="color:#94a3b8;">No questions yet.</td></tr>`;
+
+      // Worlds dropdown
+      const wSel = document.getElementById("c-world");
+      wSel.innerHTML = state.worlds.map(w => `<option value="${w.id}">${escapeHtml(w.name)}</option>`).join("")
+        || `<option value="">-- Create a world first --</option>`;
+
+      // Characters
+      document.getElementById("c-count").textContent = state.characters.length;
+      document.getElementById("c-table").innerHTML = state.characters.map(c => {
+        const src = c.idle_sprite.startsWith("http") ? c.idle_sprite : STUDENT_URL + c.idle_sprite;
+        const evo = c.has_evolution ? `Yes (${c.evolution_stages} stages, ${c.evo_cost} evo)` : "No";
+        return `
+          <tr>
+            <td><img src="${src}" class="sprite-thumb" alt="${escapeHtml(c.name)}" /></td>
+            <td><strong>${escapeHtml(c.name)}</strong><br/><span style="font-size:11px;color:#94a3b8;">${escapeHtml(c.idle_sprite)}</span></td>
+            <td>${escapeHtml(c.world_name)}</td>
+            <td>${evo}</td>
+            <td><button class="danger" onclick="deleteCharacter(${c.id})">Delete</button></td>
+          </tr>
+        `;
+      }).join("") || `<tr><td colspan="5" style="color:#94a3b8;">No characters yet.</td></tr>`;
+
+      // Accounts
+      document.getElementById("a-count").textContent = state.accounts.length;
+      document.getElementById("a-table").innerHTML = state.accounts.map(a => `
+        <tr>
+          <td><strong>${escapeHtml(a.username)}</strong></td>
+          <td>${a.evo_points}</td>
+          <td style="color:#94a3b8;font-size:12px;">${a.created_at || ""}</td>
+          <td><button class="secondary" onclick="resetPin(${a.id}, '${escapeHtml(a.username)}')">Reset PIN</button></td>
+        </tr>
+      `).join("") || `<tr><td colspan="4" style="color:#94a3b8;">No student accounts yet.</td></tr>`;
+    }
+
+    function escapeHtml(s) {
+      return String(s).replace(/[&<>"']/g, m => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
+    }
+
+    function loadQuestionFile(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        document.getElementById("q-bulk").value = reader.result;
+      };
+      reader.readAsText(file);
+    }
+
+    async function saveQuestions() {
+      const raw = document.getElementById("q-bulk").value.trim();
+      const msg = document.getElementById("q-msg");
+      if (!raw) return;
+
+      const items = raw.split(/\r?\n/).map(line => line.trim()).filter(Boolean).map(line => {
+        let parts = line.includes("|") ? line.split("|") : (line.includes("\t") ? line.split("\t") : line.split(","));
+        if (parts.length < 2) return null;
+        return { prompt: parts[0].trim(), answer: parts.slice(1).join(",").trim() };
+      }).filter(Boolean);
+
+      if (!items.length) {
+        msg.className = "msg err";
+        msg.textContent = "Format each line as: Question | Answer";
+        return;
+      }
+
+      try {
+        const res = await apiFetch("/api/admin/questions", { method: "POST", body: JSON.stringify({ items }) });
+        msg.className = "msg ok";
+        msg.textContent = `Added ${res.added} question(s)!`;
+        document.getElementById("q-bulk").value = "";
+        await loadOverview();
+      } catch (e) {
+        msg.className = "msg err";
+        msg.textContent = e.message;
+      }
+    }
+
+    async function deleteQuestion(id) {
+      if (!confirm("Delete this question?")) return;
+      await apiFetch(`/api/admin/questions/${id}`, { method: "DELETE" });
+      await loadOverview();
+    }
+
+    async function addWorld() {
+      const name = document.getElementById("w-name").value.trim();
+      const bg_sprite = document.getElementById("w-bg").value.trim();
+      const msg = document.getElementById("w-msg");
+      if (!name) return;
+      try {
+        await apiFetch("/api/admin/worlds", { method: "POST", body: JSON.stringify({ name, bg_sprite }) });
+        msg.className = "msg ok";
+        msg.textContent = `World "${name}" created!`;
+        document.getElementById("w-name").value = "";
+        document.getElementById("w-bg").value = "";
+        await loadOverview();
+      } catch (e) {
+        msg.className = "msg err";
+        msg.textContent = e.message;
+      }
+    }
+
+    async function addCharacter() {
+      const name = document.getElementById("c-name").value.trim();
+      const world_id = document.getElementById("c-world").value;
+      const idle_sprite = document.getElementById("c-sprite").value.trim();
+      const has_evolution = document.getElementById("c-has-evo").value === "1";
+      const evolution_stages = Number(document.getElementById("c-stages").value || 0);
+      const evo_cost = Number(document.getElementById("c-cost").value || 5);
+      const msg = document.getElementById("c-msg");
+
+      if (!name || !world_id || !idle_sprite) {
+        msg.className = "msg err";
+        msg.textContent = "Name, world, and sprite path are required.";
+        return;
+      }
+
+      try {
+        await apiFetch("/api/admin/characters", {
+          method: "POST",
+          body: JSON.stringify({ world_id, name, idle_sprite, has_evolution, evolution_stages, evo_cost }),
+        });
+        msg.className = "msg ok";
+        msg.textContent = `Character "${name}" added!`;
+        document.getElementById("c-name").value = "";
+        document.getElementById("c-sprite").value = "";
+        document.getElementById("c-preview").src = "";
+        await loadOverview();
+      } catch (e) {
+        msg.className = "msg err";
+        msg.textContent = e.message;
+      }
+    }
+
+    async function deleteCharacter(id) {
+      if (!confirm("Delete this character?")) return;
+      await apiFetch(`/api/admin/characters/${id}`, { method: "DELETE" });
+      await loadOverview();
+    }
+
+    async function resetPin(account_id, username) {
+      const new_pin = prompt(`Enter new PIN for "${username}":`);
+      if (!new_pin) return;
+      const msg = document.getElementById("a-msg");
+      try {
+        await apiFetch("/api/admin/accounts/reset-pin", {
+          method: "POST",
+          body: JSON.stringify({ account_id, new_pin: new_pin.trim() }),
+        });
+        msg.className = "msg ok";
+        msg.textContent = `PIN reset for "${username}"!`;
+      } catch (e) {
+        msg.className = "msg err";
+        msg.textContent = e.message;
+      }
+    }
+
+    const savedKey = sessionStorage.getItem("admin_key");
+    if (savedKey) {
+      document.getElementById("admin-key-input").value = savedKey;
+      unlockAdmin();
+    }
+  </script>
+</body>
+</html>
