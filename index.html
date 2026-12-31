@@ -135,12 +135,12 @@
             <div class="field evo-field hidden">
               <label>Evo Points Cost (per stage)</label>
               <input id="c-cost" type="number" min="1" value="5" style="width:100%;" />
-              <div class="row evo-field hidden" style="margin-bottom:12px;">
+            </div>
+          </div>
+          <div class="row evo-field hidden" style="margin-bottom:12px;">
             <div class="field">
               <label>Evolution Sprite Paths (comma-separated: Stage 1, Stage 2, ...)</label>
               <input id="c-evo-sprites" type="text" placeholder="sprites/world1/naruto-s1.png, sprites/world1/naruto-s2.png" style="width:100%;" />
-            </div>
-          </div>
             </div>
           </div>
           <button onclick="addCharacter()">Add Character</button>
@@ -348,13 +348,13 @@
     }
 
     async function addCharacter() {
-      const evo_sprites = has_evolution
-        ? document.getElementById("c-evo-sprites").value.split(",").map(s => s.trim()).filter(Boolean)
-        : [];
       const name = document.getElementById("c-name").value.trim();
       const world_id = document.getElementById("c-world").value;
       const idle_sprite = document.getElementById("c-sprite").value.trim();
       const has_evolution = document.getElementById("c-has-evo").value === "1";
+      const evo_sprites = has_evolution
+        ? document.getElementById("c-evo-sprites").value.split(",").map(s => s.trim()).filter(Boolean)
+        : [];
       const evolution_stages = Number(document.getElementById("c-stages").value || 0);
       const evo_cost = Number(document.getElementById("c-cost").value || 5);
       const msg = document.getElementById("c-msg");
