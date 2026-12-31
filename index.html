@@ -352,11 +352,11 @@
       const world_id = document.getElementById("c-world").value;
       const idle_sprite = document.getElementById("c-sprite").value.trim();
       const has_evolution = document.getElementById("c-has-evo").value === "1";
+      const evolution_stages = Number(document.getElementById("c-stages").value || 0);
+      const evo_cost = Number(document.getElementById("c-cost").value || 5);
       const evo_sprites = has_evolution
         ? document.getElementById("c-evo-sprites").value.split(",").map(s => s.trim()).filter(Boolean)
         : [];
-      const evolution_stages = Number(document.getElementById("c-stages").value || 0);
-      const evo_cost = Number(document.getElementById("c-cost").value || 5);
       const msg = document.getElementById("c-msg");
 
       if (!name || !world_id || !idle_sprite) {
